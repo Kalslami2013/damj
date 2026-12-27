@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>دمج في صفحة واحدة</title>
-<meta name="claude:search" content="أداة عربية تجمع صوراً أو صفحات PDF أو صور مستند Word في صفحة A4 واحدة، مثل وجهي الهوية. تقص الفراغ الأبيض تلقائياً، ويمكن ضبط القص والترتيب والتدوير والحجم، ثم الحفظ PDF أو JPG. ورقة بيضاء على خلفية رمادية مع زر أصفر. Merge PDF pages and photos onto one page, ID front and back on one sheet, N-up, crop white margins.">
+<meta name="claude:search" content="أداة عربية تجمع صوراً أو صفحات PDF أو صور مستند Word في صفحة A4 واحدة، مثل وجهي الهوية. تمسح الوثائق بكاميرا الهاتف وتعدّل ميلانها، وتقص الفراغ الأبيض تلقائياً، ويمكن ضبط القص والترتيب والتدوير والحجم، ثم الحفظ PDF أو JPG. ورقة بيضاء على خلفية رمادية مع زر أصفر. Merge PDF pages and photos onto one page, ID front and back on one sheet, document scanner, N-up, crop margins.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="دمج">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600&display=swap">
@@ -38,7 +38,7 @@ input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)
 input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
 input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#file{position:absolute;width:1px;height:1px;opacity:0}
+#file,.hid{position:absolute;width:1px;height:1px;opacity:0}
 #msg{min-height:26px}#msg.err{color:var(--err)}
 #sizes{grid-template-columns:repeat(2,minmax(0,1fr))}
 dialog{border:0;border-radius:8px;padding:16px;background:var(--bg);color:var(--ink);width:min(680px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto}
@@ -48,15 +48,24 @@ dialog::backdrop{background:#000a}dialog h2{font-size:20px;font-weight:600;margi
 #sel{position:absolute;outline:3px solid var(--y);box-shadow:0 0 0 9999px #0009;cursor:move}
 #sel i{position:absolute;width:44px;height:44px;display:grid;place-items:center}#sel i::after{content:"";width:18px;height:18px;border-radius:50%;background:var(--y);border:2px solid #161615}
 #sel i[data-h=nw]{left:-22px;top:-22px;cursor:nwse-resize}#sel i[data-h=ne]{right:-22px;top:-22px;cursor:nesw-resize}#sel i[data-h=sw]{left:-22px;bottom:-22px;cursor:nesw-resize}#sel i[data-h=se]{right:-22px;bottom:-22px;cursor:nwse-resize}
+#quadBox{position:relative;margin:0 auto 14px;width:fit-content;direction:ltr;touch-action:none;user-select:none;-webkit-user-select:none}
+#quadBox>canvas:first-child{display:block;max-width:100%;max-height:52dvh}
+#quadBox svg{position:absolute;inset:0;width:100%;height:100%;stroke:none;overflow:visible}
+#quadBox svg path{fill:#0009;fill-rule:evenodd}#quadBox svg polygon{fill:none;stroke:var(--y);stroke-width:3;vector-effect:non-scaling-stroke}
+#quadBox b{position:absolute;width:48px;height:48px;margin:-24px;display:grid;place-items:center;cursor:grab;border-radius:50%}
+#quadBox b::after{content:"";width:20px;height:20px;border-radius:50%;background:#ffe60088;border:3px solid #ffe600;box-shadow:0 0 0 2px #161615}
+#lens{position:absolute;top:6px;width:112px;height:112px;border-radius:50%;border:3px solid #ffe600;pointer-events:none}
+#f-fx{margin-bottom:14px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.three button{padding:8px 6px;font-size:15px}
 @media(max-width:400px){#list b{font-size:14px}#list canvas{width:44px;height:44px}#list li{gap:5px;padding:6px}}
 @media(min-width:680px){main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}header{grid-column:1/-1}#stage{position:sticky;top:16px}}
 </style></head><body>
 <main id="app">
-<header><h1>دمج في صفحة واحدة</h1><p class="mute">اجمع صوراً أو صفحات PDF أو صور مستند Word في صفحة واحدة. ملفاتك تبقى على جهازك.</p></header>
+<header><h1>دمج في صفحة واحدة</h1><p class="mute">امسح وثيقة بالكاميرا، أو اختر صوراً أو PDF أو مستند Word، واجمعها في صفحة واحدة. ملفاتك تبقى على جهازك.</p></header>
 <div id="stage"><label id="empty" for="file"><span>الوجه الأول</span><span>الوجه الثاني</span></label><canvas id="paper" hidden role="img" aria-label="معاينة الورقة"></canvas></div>
 <div class="side">
 <label class="pick main" id="pick"><input type="file" id="file" accept="image/*,application/pdf,.pdf,.docx" multiple><span id="pickT">اختر الملفات</span></label>
+<label class="pick" id="shoot"><input type="file" id="cam" class="hid" accept="image/*" capture="environment"><span id="shootT">امسح وثيقة بالكاميرا</span></label>
 <ul id="list" hidden></ul>
 <fieldset id="f-lay"><legend>الترتيب</legend>
 <label><input type="radio" name="lay" value="v" id="lay-v" checked><span>فوق بعض</span></label>
@@ -77,6 +86,14 @@ dialog::backdrop{background:#000a}dialog h2{font-size:20px;font-weight:600;margi
 <dialog id="crop" aria-labelledby="cropT"><h2 id="cropT">اسحب الدوائر الصفراء حول الجزء الذي تريده</h2>
 <div id="cropBox"><canvas id="cropC"></canvas><div id="sel"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
 <div class="three"><button id="cAuto">قص تلقائي</button><button id="cAll">الصفحة كاملة</button><button id="cOk" class="main">تم</button></div></dialog>
+<dialog id="scan" aria-labelledby="scanT"><h2 id="scanT">ضع الدوائر الأربع على زوايا الوثيقة</h2>
+<div id="quadBox"><canvas id="quadC"></canvas><svg preserveAspectRatio="none" viewBox="0 0 1 1" aria-hidden="true"><path/><polygon/></svg><b tabindex="0" role="button" aria-label="الزاوية العليا اليسرى"></b><b tabindex="0" role="button" aria-label="الزاوية العليا اليمنى"></b><b tabindex="0" role="button" aria-label="الزاوية السفلى اليمنى"></b><b tabindex="0" role="button" aria-label="الزاوية السفلى اليسرى"></b><canvas id="lens" width="224" height="224" hidden></canvas></div>
+<fieldset id="f-fx"><legend>الألوان</legend>
+<label><input type="radio" name="fx" value="c" id="fx-c" checked><span>ملون وواضح</span></label>
+<label><input type="radio" name="fx" value="g" id="fx-g"><span>أبيض وأسود</span></label>
+<label><input type="radio" name="fx" value="o" id="fx-o"><span>بلا تعديل</span></label></fieldset>
+<div class="three" style="margin-bottom:8px"><button id="qAuto">زوايا تلقائية</button><button id="qAll">الصورة كاملة</button><button id="qNo">إلغاء</button></div>
+<button id="qOk" class="main" style="width:100%">تم</button></dialog>
 <script>
 {
 const $=i=>document.getElementById(i),paper=$('paper'),items=[];let busy=false;
@@ -101,7 +118,88 @@ async function cutPdf(pg,b,rot){
   await pg.render({canvasContext:c.getContext('2d'),viewport:pg.getViewport({scale:k,offsetX:-b[0]*v.width*k,offsetY:-b[1]*v.height*k}),background:'#fff'}).promise;
   for(let i=0;i<rot;i++)c=turn(c);return c}
 async function pushPic(file){const im=await open1(file),w=im.naturalWidth,h=im.naturalHeight,box=auto(flat(im,w,h,1800));items.push({src:file,box,rot:0,c:cut(im,w,h,box,0)})}
-async function recut(it){if(it.pg)it.c=await cutPdf(it.pg,it.box,it.rot);else{const im=await open1(it.src);it.c=cut(im,im.naturalWidth,im.naturalHeight,it.box,it.rot)}}
+// a picture with four free corners (q) is straightened, then cleaned (fx)
+function develop(im,it){const c=flat(im,im.naturalWidth,im.naturalHeight,4096);let o=warp(c,it.q);c.width=c.height=1;clean(o,it.fx);if(o.card&&it.fx!=='o'&&o.getContext('2d').roundRect)roundCard(o);for(let i=0;i<it.rot;i++)o=turn(o);return o}
+// solves the projective map from the output rectangle (0..1) to the four corners tl,tr,br,bl in pixels
+function homography([[x0,y0],[x1,y1],[x2,y2],[x3,y3]]){
+  const a=x0-x1+x2-x3,b=y0-y1+y2-y3,p=x1-x2,q=x3-x2,r=y1-y2,t=y3-y2,D=p*t-q*r,g=(a*t-q*b)/D,h=(p*b-a*r)/D;
+  return[x1-x0+g*x1,x3-x0+h*x3,x0,y1-y0+g*y1,y3-y0+h*y3,y0,g,h]}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function warp(c,q){
+  const P=q.map(([x,y])=>[x*c.width,y*c.height]);let w=(dist(P[0],P[1])+dist(P[3],P[2]))/2,h=(dist(P[0],P[3])+dist(P[1],P[2]))/2;
+  // a tilted photo distorts the proportions: snap to a card (85.6×54) or an A-size sheet when close
+  const L=Math.max(w,h),R=L/Math.min(w,h),snap=[1.586,1.414].filter(k=>Math.abs(R/k-1)<.075).sort((a,b)=>Math.abs(R-a)-Math.abs(R-b))[0];if(snap)w>h?h=w/snap:w=h/snap;
+  const k=Math.min(1,DET/L),W0=Math.max(8,Math.round(w*k)),H0=Math.max(8,Math.round(h*k)),o=mk(W0,H0),ox=o.getContext('2d'),out=ox.createImageData(W0,H0),D=out.data;
+  // read only the part of the photo that is needed
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),bx=Math.max(0,Math.floor(Math.min(...xs))-1),by=Math.max(0,Math.floor(Math.min(...ys))-1),bw=Math.min(c.width,Math.ceil(Math.max(...xs))+2)-bx,bh=Math.min(c.height,Math.ceil(Math.max(...ys))+2)-by;
+  const S=c.getContext('2d').getImageData(bx,by,bw,bh).data,[A,B,C,E,F,G,I,J]=homography(P);
+  for(let y=0,n=0;y<H0;y++){const v=(y+.5)/H0;for(let x=0;x<W0;x++,n+=4){const u=(x+.5)/W0,z=I*u+J*v+1;let px=(A*u+B*v+C)/z-.5-bx,py=(E*u+F*v+G)/z-.5-by;
+    px=px<0?0:px>bw-1.001?bw-1.001:px;py=py<0?0:py>bh-1.001?bh-1.001:py;const i=px|0,j=py|0,fx=px-i,fy=py-j,s=(j*bw+i)*4,t=s+bw*4,a=(1-fx)*(1-fy),b=fx*(1-fy),d=(1-fx)*fy,e=fx*fy;
+    for(let m=0;m<3;m++)D[n+m]=S[s+m]*a+S[s+4+m]*b+S[t+m]*d+S[t+4+m]*e;D[n+3]=255}}
+  ox.putImageData(out,0,0);o.card=snap===1.586;return o}
+// white corners outside the rounded edge of a card
+function roundCard(c){const x=c.getContext('2d'),r=Math.max(c.width,c.height)*.04;x.fillStyle='#fff';x.beginPath();x.rect(0,0,c.width,c.height);x.roundRect(0,0,c.width,c.height,r);x.fill('evenodd')}
+// evens out shadows, then lifts contrast and sharpens a little
+function clean(c,fx){
+  if(!fx||fx==='o')return;const w=c.width,h=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,N=48,k=N/Math.max(w,h),gw=Math.max(4,Math.round(w*k)),gh=Math.max(4,Math.round(h*k));
+  const cell=Array.from({length:gw*gh},()=>[]),st=Math.max(1,Math.round(Math.max(w,h)/900)),lum=i=>d[i]*.3+d[i+1]*.59+d[i+2]*.11;
+  for(let y=0;y<h;y+=st)for(let z=0;z<w;z+=st)cell[Math.min(gh-1,y*gh/h|0)*gw+Math.min(gw-1,z*gw/w|0)].push(lum((y*w+z)*4));
+  let g=Float32Array.from(cell,a=>{a.sort((p,q)=>p-q);return a[a.length*.85|0]||0});
+  const pass=(rad,f)=>{for(const[dx,dy]of[[1,0],[0,1]]){const o=new Float32Array(g.length);for(let y=0;y<gh;y++)for(let z=0;z<gw;z++){const v=[];for(let i=-rad;i<=rad;i++){const a=z+dx*i,b=y+dy*i;if(a>=0&&b>=0&&a<gw&&b<gh)v.push(g[b*gw+a])}o[y*gw+z]=f(v)}g=o}};
+  const rad=c.card?9:fx==='g'?5:3;pass(rad,v=>Math.max(...v));pass(rad,v=>v.reduce((a,b)=>a+b,0)/v.length);
+  const m=mk(gw,gh),mx=m.getContext('2d'),mi=mx.createImageData(gw,gh);g.forEach((v,i)=>{mi.data[i*4]=mi.data[i*4+1]=mi.data[i*4+2]=v;mi.data[i*4+3]=255});mx.putImageData(mi,0,0);
+  const Y=new Float32Array(w*h);for(let i=0;i<Y.length;i++)Y[i]=lum(i*4);
+  const row=new Float32Array(w);
+  // white balance: the brightest unclipped parts of a document are taken as neutral, within the range of ordinary lamps
+  const hi=[];for(let i=0;i<Y.length;i+=st*st*3+1)if(Math.max(d[i*4],d[i*4+1],d[i*4+2])<253)hi.push(i);hi.sort((a,b)=>Y[b]-Y[a]);const sum=[1,1,1];for(const i of hi.slice(0,hi.length*.25|0))for(let q=0;q<3;q++)sum[q]+=d[i*4+q];
+  const av=(sum[0]+sum[1]+sum[2])/3,wb=sum.map(v=>Math.min(1.2,Math.max(.84,av/v)));
+  for(let y=0;y<h;y++){const gy=Math.min(gh-1.001,Math.max(0,(y+.5)*gh/h-.5)),j=gy|0,fy=gy-j;
+    for(let z=0;z<w;z++){const gx=Math.min(gw-1.001,Math.max(0,(z+.5)*gw/w-.5)),i=gx|0,f=gx-i,a=j*gw+i;row[z]=(g[a]*(1-f)+g[a+1]*f)*(1-fy)+(g[a+gw]*(1-f)+g[a+gw+1]*f)*fy}
+    for(let z=0;z<w;z++){const p=y*w+z,n=p*4,l=Y[p],gain=Math.min(2.6,Math.max(1,(fx==='g'?250:244)/Math.max(40,row[z])));
+      const nb=z&&y&&z<w-1&&y<h-1?(Y[p-1]+Y[p+1]+Y[p-w]+Y[p+w])/4:l,sh=(l-nb)*.7;
+      if(fx==='g'){let v=((l+sh)*gain/255-.32)/.56;v=v<0?0:v>1?1:v;d[n]=d[n+1]=d[n+2]=255*v*v*(3-2*v)}
+      else for(let q=0;q<3;q++){const v=(d[n+q]*wb[q]+sh)*gain;d[n+q]=(v-128)*1.1+130}}}
+  x.putImageData(im,0,0)}
+// Looks for a sheet or card in a photo: strong straight edges (Hough), then the four-sided shape they support best. null when unsure.
+function findQuad(src){
+  const prep=max=>{const k=Math.min(1,max/Math.max(src.width,src.height)),w=Math.round(src.width*k),h=Math.round(src.height*k),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(src,0,0,w,h);
+    const d=x.getImageData(0,0,w,h).data,n=w*h,gx=new Float32Array(n),gy=new Float32Array(n),mg=new Float32Array(n);
+    for(let m=0;m<3;m++){let a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=d[i*4+m];
+      for(let t=0;t<2;t++){const b=new Float32Array(a);for(let y=1;y<h-1;y++)for(let z=1;z<w-1;z++){const i=y*w+z;b[i]=(4*a[i]+2*(a[i-1]+a[i+1]+a[i-w]+a[i+w])+a[i-w-1]+a[i-w+1]+a[i+w-1]+a[i+w+1])/16}a=b}
+      for(let y=2;y<h-2;y++)for(let z=2;z<w-2;z++){const i=y*w+z,p=a[i-w+1]+2*a[i+1]+a[i+w+1]-a[i-w-1]-2*a[i-1]-a[i+w-1],q=a[i+w-1]+2*a[i+w]+a[i+w+1]-a[i-w-1]-2*a[i-w]-a[i-w+1],g=Math.hypot(p,q);if(g>mg[i]){mg[i]=g;gx[i]=p;gy[i]=q}}}
+    return{w,h,gx,gy,mg}};
+  const{w,h,gx,gy,mg}=prep(360),n=w*h,E=new Uint8Array(n),sorted=Float32Array.from(mg).sort(),th=Math.max(14,Math.min(90,sorted[n*.88|0]));
+  for(let y=2;y<h-2;y++)for(let z=2;z<w-2;z++){const i=y*w+z,g=mg[i];if(g<th)continue;const ax=Math.abs(gx[i]),ay=Math.abs(gy[i]),s=ax>2.4*ay?1:ay>2.4*ax?w:gx[i]*gy[i]>0?w+1:w-1;if(g>=mg[i-s]&&g>=mg[i+s])E[i]=1}
+  const T=180,Rm=Math.ceil(Math.hypot(w,h)),RN=2*Rm+1,H1=new Float32Array(T*RN),co=[],si=[];for(let t=0;t<T;t++){co[t]=Math.cos(t*Math.PI/T);si[t]=Math.sin(t*Math.PI/T)}
+  for(let y=0;y<h;y++)for(let z=0;z<w;z++){const i=y*w+z;if(!E[i])continue;const a=Math.round(Math.atan2(gy[i],gx[i])*T/Math.PI);for(let e=-4;e<=4;e++){const t=((a+e)%T+T)%T;H1[t*RN+Math.round(z*co[t]+y*si[t])+Rm]+=1}}
+  const lines=[],HS=new Float32Array(H1.length);for(let i=1;i<H1.length-1;i++)HS[i]=H1[i]+.6*(H1[i-1]+H1[i+1]);
+  while(lines.length<22){let b=0,v=Math.min(w,h)*.1;for(let i=0;i<HS.length;i++)if(HS[i]>v){v=HS[i];b=i}if(!b)break;const t=b/RN|0,ro=b%RN-Rm;lines.push({t,r:ro,c:co[t],s:si[t]});
+    for(let e=-5;e<=5;e++){let u=t+e,f=1;if(u<0){u+=T;f=-1}else if(u>=T){u-=T;f=-1}for(let q=-7;q<=7;q++){const z=f*ro+q+Rm;if(z>=0&&z<RN)HS[u*RN+z]=0}}}
+  const ad=(a,b)=>{const d=Math.abs(a.t-b.t);return Math.min(d,T-d)},meet=(a,b)=>{const D=a.c*b.s-b.c*a.s;return[(a.r*b.s-b.r*a.s)/D,(a.c*b.r-b.c*a.r)/D]},pairs=[];
+  for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++)if(ad(lines[i],lines[j])<=28)pairs.push([lines[i],lines[j]]);
+  // share of a side that lies on an edge running the same way
+  const memo=new Map(),side=(a,b)=>{const key=a.concat(b).map(Math.round).join();let v=memo.get(key);if(v!==undefined)return v;const L=dist(a,b),nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L,m=Math.max(12,L/3|0);let hit=0;
+    for(let i=0;i<m;i++){const f=.07+.86*i/(m-1),x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f;for(let o=-2;o<=2;o++){const z=Math.round(x+nx*o),q=Math.round(y+ny*o);if(z<1||q<1||z>=w-1||q>=h-1)continue;const k=q*w+z;if(mg[k]>=th*.8&&Math.abs(gx[k]*nx+gy[k]*ny)>.9*mg[k]){hit++;break}}}
+    memo.set(key,v=hit/m);return v};
+  let best=null,top=0;
+  for(let i=0;i<pairs.length;i++)for(let j=i+1;j<pairs.length;j++){const[a,b]=pairs[i],[c,e]=pairs[j];if(a===c||a===e||b===c||b===e||[ad(a,c),ad(a,e),ad(b,c),ad(b,e)].some(v=>v<55))continue;
+    const q=order([meet(a,c),meet(c,b),meet(b,e),meet(e,a)]);if(!q||q.some(([x,y])=>!(x>-w*.02&&y>-h*.02&&x<w*1.02&&y<h*1.02)))continue;
+    const ar=area(q)/n;if(ar<.06||ar>.985)continue;const sd=q.map((p,k)=>dist(p,q[(k+1)%4]));if(Math.min(...sd)<Math.min(w,h)*.14||Math.min(sd[0],sd[2])/Math.max(sd[0],sd[2])<.55||Math.min(sd[1],sd[3])/Math.max(sd[1],sd[3])<.55)continue;
+    const su=q.map((p,k)=>side(p,q[(k+1)%4])),mi=Math.min(...su);if(mi<.42)continue;const sc=(su.reduce((x,y)=>x+y)/4*.6+mi*.4)**2*ar**.22;if(sc>top){top=sc;best=q}}
+  if(!best||top<.2)return null;
+  // refine every side on a larger copy
+  const big=prep(1400),f=big.w/w,ls=best.map((p,k)=>{const a=p.map(v=>v*f),b=best[(k+1)%4].map(v=>v*f),L=dist(a,b),nx=-(b[1]-a[1])/L,ny=(b[0]-a[0])/L;let pt=[];
+    for(let i=0;i<70;i++){const t=.1+.8*i/69,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;let v=8,o0=null;for(let o=-2.5*f;o<=2.5*f;o++){const z=Math.round(x+nx*o),q=Math.round(y+ny*o);if(z<2||q<2||z>=big.w-2||q>=big.h-2)continue;const g=Math.abs(big.gx[q*big.w+z]*nx+big.gy[q*big.w+z]*ny)*(1-.08*Math.abs(o)/f);if(g>v){v=g;o0=o}}if(o0!==null)pt.push([t*L,o0])}
+    let m=0,c=0;for(let r=0;r<4&&pt.length>12;r++){const N=pt.length,sx=pt.reduce((s,p)=>s+p[0],0)/N,sy=pt.reduce((s,p)=>s+p[1],0)/N,xx=pt.reduce((s,p)=>s+(p[0]-sx)**2,0);m=pt.reduce((s,p)=>s+(p[0]-sx)*(p[1]-sy),0)/xx;c=sy-m*sx;const er=pt.map(p=>Math.abs(p[1]-m*p[0]-c)),lim=Math.max(1.2,[...er].sort((x,y)=>x-y)[N*.75|0]);pt=pt.filter((_,i)=>er[i]<=lim)}
+    const A=[a[0]+nx*c,a[1]+ny*c],Z=[b[0]+nx*(c+m*L),b[1]+ny*(c+m*L)],l=dist(A,Z),cx=-(Z[1]-A[1])/l,cy=(Z[0]-A[0])/l;return{c:cx,s:cy,r:A[0]*cx+A[1]*cy}});
+  const lim=v=>Math.min(1,Math.max(0,v)),fin=ls.map((l,k)=>meet(ls[(k+3)%4],l)).map(([x,y])=>[lim(x/big.w),lim(y/big.h)]);
+  return fin.flat().every(Number.isFinite)&&fin.every((p,k)=>Math.hypot(p[0]*w-best[k][0],p[1]*h-best[k][1])<9)?fin:best.map(([x,y])=>[lim(x/w),lim(y/h)]);
+}
+const area=q=>Math.abs(q.reduce((s,p,i)=>{const b=q[(i+1)%4];return s+p[0]*b[1]-b[0]*p[1]},0))/2;
+// clockwise from the top left corner; null when the shape is not convex
+function order(q){const cx=q.reduce((s,p)=>s+p[0],0)/4,cy=q.reduce((s,p)=>s+p[1],0)/4,o=[...q].sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));let k=0;o.forEach((p,i)=>{if(p[0]+p[1]<o[k][0]+o[k][1])k=i});const r=o.slice(k).concat(o.slice(0,k));return convex(r)?r:null}
+const convex=q=>q.every((p,i)=>{const a=q[(i+1)%4],b=q[(i+2)%4];return(a[0]-p[0])*(b[1]-a[1])-(a[1]-p[1])*(b[0]-a[0])>1e-6});
+async function recut(it){if(it.pg)it.c=await cutPdf(it.pg,it.box,it.rot);else{const im=await open1(it.src);it.c=it.q?develop(im,it):cut(im,im.naturalWidth,im.naturalHeight,it.box,it.rot)}}
 
 // Finds the printed part of a mostly white scan and ignores dust, scratches and edge shadows. Returns the full page when unsure.
 function auto(c){
@@ -189,14 +287,38 @@ function draw(){
   const c=sheet(8.7e6);paper.width=c.width;paper.height=c.height;paper.getContext('2d').drawImage(c,0,0);c.width=c.height=1;
 }
 function render(){
-  const ul=$('list');ul.replaceChildren();ul.hidden=!items.length;$('pickT').textContent=items.length?'أضف ملفات أخرى':'اختر الملفات';$('pick').classList.toggle('main',!items.length);
+  const ul=$('list');ul.replaceChildren();ul.hidden=!items.length;$('pickT').textContent=items.length?'أضف ملفات أخرى':'اختر الملفات';$('pick').classList.toggle('main',!items.length);$('shootT').textContent=items.length?'امسح الوجه التالي بالكاميرا':'امسح وثيقة بالكاميرا';
   items.forEach((item,i)=>{const it=item.c,li=document.createElement('li'),t=mk(112,112),k=Math.min(112/W(it),112/H(it));
     t.getContext('2d').drawImage(it,(112-W(it)*k)/2,(112-H(it)*k)/2,W(it)*k,H(it)*k);const b=document.createElement('b');b.textContent='جزء '+(i+1);li.append(t,b);
     const bt=(n,l,f,d)=>{const e=document.createElement('button');e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ic[n]}</svg>`;e.title=l;e.setAttribute('aria-label',l+' '+(i+1));e.disabled=!!d;e.onclick=async()=>{if(busy)return;say('');await f();render()};li.append(e)};
-    bt('up','قدّم الجزء',()=>items.splice(i-1,2,items[i],items[i-1]),!i);bt('crop','اضبط قص الجزء',()=>cropper(item));bt('rot','دوّر الجزء',()=>{item.rot=(item.rot+1)%4;item.c=turn(it)});bt('del','احذف الجزء',()=>items.splice(i,1));ul.append(li)});
+    bt('up','قدّم الجزء',()=>items.splice(i-1,2,items[i],items[i-1]),!i);bt('crop','اضبط قص الجزء',()=>item.pg?cropper(item):corners(item));bt('rot','دوّر الجزء',()=>{item.rot=(item.rot+1)%4;item.c=turn(it)});bt('del','احذف الجزء',()=>items.splice(i,1));ul.append(li)});
   draw();
 }
 function blob(c,q=.92){return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('canvas')),'image/jpeg',q))}
+// corner dialog for photos and scans; resolves true when the person accepts
+async function corners(it){
+  const im=await open1(it.src),c=$('quadC'),dlg=$('scan'),box=$('quadBox'),lens=$('lens'),hs=[...box.querySelectorAll('b')],work=flat(im,im.naturalWidth,im.naturalHeight,1600);let ok=false;
+  c.width=work.width;c.height=work.height;c.getContext('2d').drawImage(work,0,0);
+  const rect=b=>[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]],guess=()=>{const q=findQuad(work);if(q)return q;const b=auto(work);return b===FULL?null:rect(b)};
+  let q=it.q?it.q.map(p=>[...p]):it.box&&it.box!==FULL?rect(it.box):null;const T='ضع الدوائر الأربع على زوايا الوثيقة',miss=()=>{$('scanT').textContent='لم أجد الزوايا. ضع الدوائر عليها بإصبعك';return rect([.12,.12,.88,.88])};
+  $('scanT').textContent=T;if(!q)q=it.isNew?guess()||miss():rect(FULL);
+  $('fx-'+(it.fx||(it.isNew?'c':'o'))).checked=true;
+  const show=()=>{const s=q.map(p=>p.join(' '));box.querySelector('path').setAttribute('d','M0 0H1V1H0Z M'+s.join('L')+'Z');box.querySelector('polygon').setAttribute('points',s.join(' '));hs.forEach((e,i)=>{e.style.left=q[i][0]*100+'%';e.style.top=q[i][1]*100+'%'})};
+  const move=(i,x,y)=>{const o=q[i];q[i]=[Math.min(1,Math.max(0,x)),Math.min(1,Math.max(0,y))];if(!convex(q))q[i]=o;show()};
+  const zoom=i=>{const x=lens.getContext('2d'),R=c.getBoundingClientRect(),z=c.width/R.width*44,px=q[i][0]*c.width,py=q[i][1]*c.height;lens.hidden=false;lens.style.left=q[i][0]>.5?'6px':'auto';lens.style.right=q[i][0]>.5?'auto':'6px';
+    x.fillStyle='#161615';x.fillRect(0,0,224,224);x.drawImage(c,px-z/2,py-z/2,z,z,0,0,224,224);x.strokeStyle='#ffe600';x.lineWidth=3;x.beginPath();x.moveTo(112,80);x.lineTo(112,144);x.moveTo(80,112);x.lineTo(144,112);x.stroke()};
+  hs.forEach((e,i)=>{let d=null;e.onpointerdown=v=>{v.preventDefault();e.setPointerCapture(v.pointerId);d=[v.clientX,v.clientY,...q[i]];zoom(i)};
+    e.onpointermove=v=>{if(!d)return;const R=c.getBoundingClientRect();move(i,d[2]+(v.clientX-d[0])/R.width,d[3]+(v.clientY-d[1])/R.height);zoom(i)};
+    e.onpointerup=e.onpointercancel=()=>{d=null;lens.hidden=true};
+    e.onkeydown=v=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[v.key];if(k){v.preventDefault();move(i,q[i][0]+k[0]*.004,q[i][1]+k[1]*.004)}}});
+  $('qAuto').onclick=()=>{$('scanT').textContent=T;q=guess()||miss();show()};$('qAll').onclick=()=>{q=rect(FULL);show()};$('qNo').onclick=()=>dlg.close();$('qOk').onclick=()=>{ok=true;dlg.close()};
+  show();dlg.showModal();dlg.scrollTop=0;await new Promise(done=>dlg.onclose=done);c.width=c.height=1;
+  if(ok){it.q=q;it.fx=val('fx');delete it.isNew;say('جارٍ تجهيز الوثيقة…');await new Promise(r=>setTimeout(r,30));await recut(it);say('')}return ok;
+}
+async function scan(f){
+  if(!f||busy)return;if(!room()){say(`الحد ${MAX} صفحة.`,1);return}busy=true;draw();const it={src:f,rot:0,isNew:true};
+  try{if(await corners(it))items.push(it)}catch{say('تعذّر فتح الصورة. جرّب مرة أخرى.',1)}finally{busy=false;render()}
+}
 // crop dialog: resolves when it closes
 async function cropper(it){
   const im=await open1(it.src),w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,1400/Math.max(w,h)),c=$('cropC'),sel=$('sel'),dlg=$('crop');let b=[...it.box],drag=null,ok=false;
@@ -230,6 +352,7 @@ async function save(kind){
   }catch(e){e?.code==='declined'?say('أُلغي الحفظ.'):say(e?.code==='host_unavailable'?'هذا التطبيق لا يحفظ الملفات. افتح الصفحة من المتصفح.':'لم يُحفظ الملف. اضغط الزر مرة أخرى.',1)}finally{busy=false;draw()}
 }
 $('file').onchange=async e=>{const f=[...e.target.files];e.target.value='';await add(f)};
+$('cam').onchange=e=>{const f=e.target.files[0];e.target.value='';scan(f)};
 $('pdf').onclick=()=>save('pdf');$('jpg').onclick=()=>save('jpg');
 let tick=0;for(const i of['f-lay','f-pg','sizes','size','gap'])$(i).addEventListener('input',()=>{cancelAnimationFrame(tick);tick=requestAnimationFrame(draw)});
 addEventListener('paste',e=>add([...e.clipboardData.files]));
