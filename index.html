@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>دمج الصور في ورقة</title>
+<meta name="claude:search" content="أداة عربية لدمج صورتين أو أكثر في ورقة A4 واحدة أو صورة واحدة. تختار الصور وترتبها وتدوّرها وتحدد المسافة بينها، ثم تحفظ النتيجة ملف PDF أو صورة JPG. ورقة بيضاء على خلفية رمادية مع زر أصفر. Image merger, photos to one page, ID front and back on one sheet, images to PDF.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-title" content="دمج الصور">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d8d8d4,#1a1a19);--ink:light-dark(#161615,#f3f3ef);--panel:light-dark(#fff,#2a2a28);--line:light-dark(#8b8b85,#77776f);--mute:light-dark(#4d4d48,#bcbcb4);--y:#ffe600;--err:light-dark(#a31616,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 Alexandria,Tahoma,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:24px 16px 48px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+h1{font-size:32px;font-weight:600;line-height:1.25;margin:0}
+p{margin:0}.mute{color:var(--mute);font-size:14px}
+#stage{display:grid;place-items:center}
+#paper{background:#fff;max-width:100%;max-height:68vh;box-shadow:0 10px 30px #0004;display:block}
+#empty{width:min(100%,340px);aspect-ratio:210/297;background:#fff;color:#161615;box-shadow:0 10px 30px #0004;padding:7%;display:grid;gap:5%;grid-template-rows:1fr 1fr;cursor:pointer}
+#empty span{border:2px dashed #8b8b85;display:grid;place-items:center;font-weight:500}
+.over #empty,.over #paper{outline:4px solid var(--y)}
+button,.pick{font:500 16px/1.2 Alexandria,Tahoma,sans-serif;min-height:44px;padding:10px 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer;display:inline-grid;place-items:center;text-align:center}
+.main{background:var(--y);color:#161615;border-color:var(--y);font-weight:600;min-height:52px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.pick:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.side{display:grid;gap:20px;align-content:start}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#list li{background:var(--panel);border-radius:6px;padding:8px;display:flex;gap:8px;align-items:center}
+#list canvas{width:56px;height:56px;flex:none}
+#list b{flex:1;font-weight:500}
+#list button{padding:0;width:44px;flex:none}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+legend,.lab{font-weight:500;margin-bottom:6px;padding:0;display:flex;justify-content:space-between}
+fieldset label{position:relative;cursor:pointer}
+fieldset input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+fieldset span{display:grid;place-items:center;min-height:44px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:15px;line-height:1.3;text-align:center}
+input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#file{position:absolute;width:1px;height:1px;opacity:0}
+#msg{min-height:26px}#msg.err{color:var(--err)}
+@media(min-width:680px){main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}header{grid-column:1/-1}#stage{position:sticky;top:16px}}
+</style></head><body>
+<main id="app">
+<header><h1>دمج الصور في ورقة واحدة</h1><p class="mute">صورك تبقى على جهازك، ولا تُرفع إلى أي مكان.</p></header>
+<div id="stage"><label id="empty" for="file"><span>الصورة الأولى</span><span>الصورة الثانية</span></label><canvas id="paper" hidden role="img" aria-label="معاينة الورقة"></canvas></div>
+<div class="side">
+<label class="pick main" id="pick"><input type="file" id="file" accept="image/*" multiple><span id="pickT">اختر الصور</span></label>
+<ul id="list" hidden></ul>
+<fieldset id="f-lay"><legend>الترتيب</legend>
+<label><input type="radio" name="lay" value="v" id="lay-v" checked><span>فوق بعض</span></label>
+<label><input type="radio" name="lay" value="h" id="lay-h"><span>جنب بعض</span></label>
+<label><input type="radio" name="lay" value="g" id="lay-g"><span>شبكة</span></label></fieldset>
+<fieldset id="f-pg"><legend>الورقة</legend>
+<label><input type="radio" name="pg" value="p" id="pg-p" checked><span>A4 طولية</span></label>
+<label><input type="radio" name="pg" value="l" id="pg-l"><span>A4 عرضية</span></label>
+<label><input type="radio" name="pg" value="n" id="pg-n"><span>صورة بلا ورقة</span></label></fieldset>
+<div id="sizeBox"><label class="lab" for="size"><span>حجم الصور</span><span id="sizeV"></span></label><input type="range" id="size" min="30" max="100" value="100"></div>
+<div><label class="lab" for="gap"><span>المسافة بينها</span><span id="gapV"></span></label><input type="range" id="gap" min="0" max="40" value="8"></div>
+<div class="two"><button class="main" id="pdf" disabled>احفظ PDF</button><button class="main" id="jpg" disabled>احفظ صورة</button></div>
+<p id="msg" role="status"></p>
+</div></main>
+<script>
+{
+const $=i=>document.getElementById(i),paper=$('paper'),items=[];let busy=false;
+const val=n=>document.querySelector(`input[name=${n}]:checked`).value;
+const say=(t,e)=>{$('msg').textContent=t;$('msg').className=e?'err':''};
+const ic={up:'<path d="M12 19V5M6 11l6-6 6 6"/>',rot:'<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/>',del:'<path d="M6 6l12 12M18 6L6 18"/>'};
+try{const s=JSON.parse(localStorage.getItem('damj')||'{}');for(const n of['lay','pg']){const e=s[n]&&$(n+'-'+s[n]);if(e)e.checked=true}for(const n of['size','gap'])if(s[n])$(n).value=s[n]}catch{}
+const W=c=>c.width,H=c=>c.height;
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+async function load(f){
+  const u=URL.createObjectURL(f);
+  try{const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});
+    const w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,2600/Math.max(w,h)),c=mk(w*k,h*k),x=c.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c}
+  finally{URL.revokeObjectURL(u)}
+}
+function turn(c){const o=mk(H(c),W(c)),x=o.getContext('2d');x.translate(o.width,0);x.rotate(Math.PI/2);x.drawImage(c,0,0);return o}
+async function add(fs){
+  fs=[...fs];if(!fs.length)return;say('جارٍ فتح الصور…');let bad=0;
+  for(const f of fs){if(items.length>=12){say('الحد 12 صورة في الورقة الواحدة.',1);render();return}
+    try{items.push(await load(f))}catch{bad++}}
+  say(bad?'تعذّر فتح '+(bad===1?'صورة واحدة':bad+' من الصور')+'. جرّب صيغة JPG أو PNG.':'',bad);render();
+}
+// columns and rows for the chosen arrangement
+function grid(){const n=items.length,l=val('lay');if(l==='v')return[1,n];if(l==='h')return[n,1];const c=Math.ceil(Math.sqrt(n));return[c,Math.ceil(n/c)]}
+// draws the sheet; q is dots per millimetre for A4
+function sheet(q){
+  const pg=val('pg'),[C,R]=grid(),g=+$('gap').value,s=$('size').value/100;let c,x;
+  if(pg!=='n'){
+    const w=pg==='p'?210:297,h=pg==='p'?297:210,m=10;c=mk(w*q,h*q);x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';
+    const cw=(w-2*m-g*(C-1))/C,ch=(h-2*m-g*(R-1))/R;
+    // each picture's size in mm; then rows and columns are packed so the gap is the real gap
+    const z=items.map(i=>{const k=Math.min(cw/W(i),ch/H(i))*s;return[W(i)*k,H(i)*k]});
+    const cs=Array(C).fill(0),rs=Array(R).fill(0);z.forEach(([a,b],i)=>{cs[i%C]=Math.max(cs[i%C],a);rs[i/C|0]=Math.max(rs[i/C|0],b)});
+    const sum=a=>a.reduce((p,v)=>p+v,0),tw=sum(cs)+g*(C-1),y0=(h-sum(rs)-g*(R-1))/2,x0=(w-tw)/2;
+    z.forEach(([a,b],i)=>{const k=i%C,r=i/C|0;
+      const px=w-x0-sum(cs.slice(0,k))-g*k-cs[k]/2-a/2; // first picture on the right, as Arabic reads
+      const py=y0+sum(rs.slice(0,r))+g*r+(rs[r]-b)/2;x.drawImage(items[i],px*q,py*q,a*q,b*q)});
+    return c;
+  }
+  // no paper: equal widths when stacked, equal heights in a row
+  const rows=[];for(let r=0;r<R;r++)rows.push(items.slice(r*C,r*C+C));
+  let tw=val('lay')==='h'?rows[0].reduce((p,i)=>p+W(i)/H(i),0)*Math.max(...items.map(H)):Math.max(...items.map(W))*C;
+  tw=Math.min(tw,4000);
+  const plan=t=>{const G=g*t/210,hs=rows.map(r=>(t-G*(r.length-1))/r.reduce((p,i)=>p+W(i)/H(i),0));return{G,hs,h:hs.reduce((p,v)=>p+v,0)+G*(R-1)}};
+  let p=plan(tw);const lim=q<6?1.2e6:14e6,k=Math.min(1,Math.sqrt(lim/(tw*p.h)),8000/p.h);tw*=k;p=plan(tw);
+  c=mk(tw,p.h);x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';let y=0;
+  rows.forEach((r,j)=>{let e=tw;for(const i of r){const w=p.hs[j]*W(i)/H(i);x.drawImage(i,e-w,y,w,p.hs[j]);e-=w+p.G}y+=p.hs[j]+p.G});return c;
+}
+function draw(){
+  $('sizeV').textContent=$('size').value+'%';$('gapV').textContent=$('gap').value+' مم';$('sizeBox').hidden=val('pg')==='n';
+  try{localStorage.setItem('damj',JSON.stringify({lay:val('lay'),pg:val('pg'),size:$('size').value,gap:$('gap').value}))}catch{}
+  const on=items.length>0;paper.hidden=!on;$('empty').hidden=on;$('pdf').disabled=$('jpg').disabled=!on||busy;if(!on)return;
+  const c=sheet(4);paper.width=c.width;paper.height=c.height;paper.getContext('2d').drawImage(c,0,0);
+}
+function render(){
+  const ul=$('list');ul.replaceChildren();ul.hidden=!items.length;$('pickT').textContent=items.length?'أضف صوراً أخرى':'اختر الصور';$('pick').classList.toggle('main',!items.length);
+  items.forEach((it,i)=>{const li=document.createElement('li'),t=mk(112,112),k=Math.min(112/W(it),112/H(it));
+    t.getContext('2d').drawImage(it,(112-W(it)*k)/2,(112-H(it)*k)/2,W(it)*k,H(it)*k);const b=document.createElement('b');b.textContent='صورة '+(i+1);li.append(t,b);
+    const bt=(n,l,f,d)=>{const e=document.createElement('button');e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ic[n]}</svg>`;e.title=l;e.setAttribute('aria-label',l+' '+(i+1));e.disabled=!!d;e.onclick=()=>{f();render()};li.append(e)};
+    bt('up','قدّم الصورة',()=>items.splice(i-1,2,items[i],items[i-1]),!i);bt('rot','دوّر الصورة',()=>items[i]=turn(it));bt('del','احذف الصورة',()=>items.splice(i,1));ul.append(li)});
+  draw();
+}
+const blob=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('canvas')),'image/jpeg',.92));
+// a one-page PDF holding the sheet as a JPEG
+async function toPdf(c){
+  const j=await blob(c),pg=val('pg'),A=841.89,B=595.28;let w,h;if(pg==='p')[w,h]=[B,A];else if(pg==='l')[w,h]=[A,B];else{const k=A/Math.max(c.width,c.height);w=(c.width*k).toFixed(2);h=(c.height*k).toFixed(2)}
+  const s=`q ${w} 0 0 ${h} 0 0 cm /I Do Q`,parts=[],off=[];let n=0;const put=p=>{parts.push(p);n+=p.size??p.length},obj=(...a)=>{off.push(n);put(off.length+' 0 obj\n');a.forEach(put);put('\nendobj\n')};
+  put('%PDF-1.4\n');obj('<</Type/Catalog/Pages 2 0 R>>');obj('<</Type/Pages/Kids[3 0 R]/Count 1>>');
+  obj(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`);
+  obj(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.size}>>\nstream\n`,j,'\nendstream');
+  obj(`<</Length ${s.length}>>\nstream\n${s}\nendstream`);const x=n;
+  put(`xref\n0 6\n0000000000 65535 f \n${off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function save(kind){
+  if(busy||!items.length)return;busy=true;draw();say('جارٍ تجهيز الملف…');
+  try{const c=sheet(11.811),data=kind==='pdf'?await toPdf(c):await blob(c),d=new Date(),p=v=>String(v).padStart(2,'0'),filename=`damj-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${kind}`;
+    if(window.claude?.use){const dl=await window.claude.use('downloads');if(!dl){say('الحفظ غير متاح في هذا العرض. افتح الصفحة من حسابك في Claude.',1);return}await dl.save({filename,data})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+    say('الملف جاهز: '+filename);
+  }catch(e){e?.code==='declined'?say('أُلغي الحفظ.'):say(e?.code==='host_unavailable'?'هذا التطبيق لا يحفظ الملفات. افتح الصفحة من المتصفح.':'لم يُحفظ الملف. اضغط الزر مرة أخرى.',1)}finally{busy=false;draw()}
+}
+$('file').onchange=async e=>{const f=[...e.target.files];e.target.value='';await add(f)};
+$('pdf').onclick=()=>save('pdf');$('jpg').onclick=()=>save('jpg');
+for(const i of['f-lay','f-pg','size','gap'])$(i).addEventListener('input',draw);
+addEventListener('paste',e=>add([...e.clipboardData.files].filter(f=>f.type.startsWith('image/'))));
+addEventListener('dragover',e=>{e.preventDefault();$('app').classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('app').classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();$('app').classList.remove('over');add(e.dataTransfer.files)});
+render();
+}
+</script></body></html>
