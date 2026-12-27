@@ -40,7 +40,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #file,.hid{position:absolute;width:1px;height:1px;opacity:0}
 #msg{min-height:26px}#msg.err{color:var(--err)}
-#sizes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#sizes,.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 dialog{border:0;border-radius:8px;padding:16px;background:var(--bg);color:var(--ink);width:min(680px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:#000a}dialog h2{font-size:20px;font-weight:600;margin:0 0 12px;line-height:1.4}
 #cropBox{position:relative;margin:0 auto 16px;width:fit-content;direction:ltr;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
@@ -78,8 +78,11 @@ dialog::backdrop{background:#000a}dialog h2{font-size:20px;font-weight:600;margi
 <fieldset id="sizes"><legend>الحجم</legend>
 <label><input type="radio" name="sz" value="f" id="sz-f" checked><span>ملء الورقة</span></label>
 <label><input type="radio" name="sz" value="c" id="sz-c"><span>حجم الهوية الحقيقي</span></label></fieldset>
+<fieldset id="f-cr" class="pair"><legend>الوضوح</legend>
+<label><input type="radio" name="cr" value="y" id="cr-y" checked><span>نص أوضح</span></label>
+<label><input type="radio" name="cr" value="n" id="cr-n"><span>كما في الأصل</span></label></fieldset>
 <div id="sizeBox"><label class="lab" for="size"><span>تصغير وتكبير</span><span id="sizeV"></span></label><input type="range" id="size" min="30" max="100" value="100"></div>
-<div><label class="lab" for="gap"><span>المسافة بينها</span><span id="gapV"></span></label><input type="range" id="gap" min="0" max="40" value="8"></div>
+<div><label class="lab" for="gap"><span>المسافة بينها</span><span id="gapV"></span></label><input type="range" id="gap" min="0" max="100" value="30"></div>
 <div class="two"><button class="main" id="pdf" disabled>احفظ PDF</button><button class="main" id="jpg" disabled>احفظ صورة</button></div>
 <p id="msg" role="status"></p>
 </div></main>
@@ -100,7 +103,7 @@ const $=i=>document.getElementById(i),paper=$('paper'),items=[];let busy=false;
 const val=n=>document.querySelector(`input[name=${n}]:checked`).value;
 const say=(t,e)=>{$('msg').textContent=t;$('msg').className=e?'err':''};
 const ic={up:'<path d="M12 19V5M6 11l6-6 6 6"/>',rot:'<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/>',crop:'<path d="M6 2v16h16M2 6h16v16"/>',del:'<path d="M6 6l12 12M18 6L6 18"/>'};
-try{const s=JSON.parse(localStorage.getItem('damj')||'{}');for(const n of['lay','pg','sz']){const e=s[n]&&$(n+'-'+s[n]);if(e)e.checked=true}for(const n of['size','gap'])if(s[n])$(n).value=s[n]}catch{}
+try{const s=JSON.parse(localStorage.getItem('damj')||'{}');for(const n of['lay','pg','sz','cr']){const e=s[n]&&$(n+'-'+s[n]);if(e)e.checked=true}for(const n of['size','gap']){const v=s[n==='gap'?'gap2':n];if(v)$(n).value=v}}catch{}
 const W=c=>c.width,H=c=>c.height;
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
 // Each item keeps its whole page (src: the untouched picture file, or a JPEG proof of a PDF page), for a PDF also the page itself (pg),
@@ -117,7 +120,14 @@ async function cutPdf(pg,b,rot){
   const v=pg.getViewport({scale:1}),sw=(b[2]-b[0])*v.width,sh=(b[3]-b[1])*v.height,k=Math.min(DET/Math.max(sw,sh),600/72);let c=mk(sw*k,sh*k);
   await pg.render({canvasContext:c.getContext('2d'),viewport:pg.getViewport({scale:k,offsetX:-b[0]*v.width*k,offsetY:-b[1]*v.height*k}),background:'#fff'}).promise;
   for(let i=0;i<rot;i++)c=turn(c);return c}
-async function pushPic(file){const im=await open1(file),w=im.naturalWidth,h=im.naturalHeight,box=auto(flat(im,w,h,1800));items.push({src:file,box,rot:0,c:cut(im,w,h,box,0)})}
+async function pushPic(file){const im=await open1(file),w=im.naturalWidth,h=im.naturalHeight,box=auto(flat(im,w,h,1800));items.push({src:file,box,rot:0,c:crisp(cut(im,w,h,box,0))})}
+// sharpens edges at two scales (fine print, and the soft edges of a low-resolution scan); leaves flat areas and grain alone
+function crisp(c){
+  if(val('cr')!=='y')return c;const w=c.width,h=c.height,x=c.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,soft=k=>{const a=mk(w/k,h/k),e=a.getContext('2d');e.imageSmoothingQuality='high';e.drawImage(c,0,0,a.width,a.height);const b=mk(w,h),f=b.getContext('2d');f.imageSmoothingQuality='high';f.drawImage(a,0,0,w,h);const o=f.getImageData(0,0,w,h).data;a.width=b.width=1;return o};
+  const L=Math.max(w,h),add=new Float32Array(w*h);
+  for(const[k,amt]of[[Math.max(2,L/900),.9],[Math.max(4,L/300),.45]]){const o=soft(k);for(let i=0,n=0;i<add.length;i++,n+=4){const v=(d[n]-o[n])*.3+(d[n+1]-o[n+1])*.59+(d[n+2]-o[n+2])*.11,a=Math.abs(v)-5;if(a>0)add[i]+=(v>0?a:-a)*amt}}
+  for(let i=0,n=0;i<add.length;i++,n+=4){const v=Math.max(-90,Math.min(45,add[i]));if(v){d[n]+=v;d[n+1]+=v;d[n+2]+=v}}
+  x.putImageData(im,0,0);return c}
 // a picture with four free corners (q) is straightened, then cleaned (fx)
 function develop(im,it){const c=flat(im,im.naturalWidth,im.naturalHeight,4096);let o=warp(c,it.q);c.width=c.height=1;clean(o,it.fx);if(o.card&&it.fx!=='o'&&o.getContext('2d').roundRect)roundCard(o);for(let i=0;i<it.rot;i++)o=turn(o);return o}
 // solves the projective map from the output rectangle (0..1) to the four corners tl,tr,br,bl in pixels
@@ -199,7 +209,7 @@ const area=q=>Math.abs(q.reduce((s,p,i)=>{const b=q[(i+1)%4];return s+p[0]*b[1]-
 // clockwise from the top left corner; null when the shape is not convex
 function order(q){const cx=q.reduce((s,p)=>s+p[0],0)/4,cy=q.reduce((s,p)=>s+p[1],0)/4,o=[...q].sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));let k=0;o.forEach((p,i)=>{if(p[0]+p[1]<o[k][0]+o[k][1])k=i});const r=o.slice(k).concat(o.slice(0,k));return convex(r)?r:null}
 const convex=q=>q.every((p,i)=>{const a=q[(i+1)%4],b=q[(i+2)%4];return(a[0]-p[0])*(b[1]-a[1])-(a[1]-p[1])*(b[0]-a[0])>1e-6});
-async function recut(it){if(it.pg)it.c=await cutPdf(it.pg,it.box,it.rot);else{const im=await open1(it.src);it.c=it.q?develop(im,it):cut(im,im.naturalWidth,im.naturalHeight,it.box,it.rot)}}
+async function recut(it){if(it.pg)it.c=crisp(await cutPdf(it.pg,it.box,it.rot));else{const im=await open1(it.src);it.c=it.q?develop(im,it):crisp(cut(im,im.naturalWidth,im.naturalHeight,it.box,it.rot))}}
 
 // Finds the printed part of a mostly white scan and ignores dust, scratches and edge shadows. Returns the full page when unsure.
 function auto(c){
@@ -235,7 +245,7 @@ async function addPdf(f){
   const L=await pdfLib(),doc=await L.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;
   for(let i=1;i<=doc.numPages;i++){if(!room())return true;say(`جارٍ فتح الصفحة ${i} من ${doc.numPages}…`);
     const pg=await doc.getPage(i),v=pg.getViewport({scale:1}),vp=pg.getViewport({scale:1800/Math.max(v.width,v.height)}),c=mk(vp.width,vp.height);
-    await pg.render({canvasContext:c.getContext('2d'),viewport:vp,background:'#fff'}).promise;const box=auto(c);items.push({src:await blob(c,.9),pg,box,rot:0,c:await cutPdf(pg,box,0)});c.width=c.height=1}
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp,background:'#fff'}).promise;const box=auto(c);items.push({src:await blob(c,.9),pg,box,rot:0,c:crisp(await cutPdf(pg,box,0))});c.width=c.height=1}
 }
 // A .docx is a zip: take the pictures in word/media, in the order the document shows them
 async function addDocx(f){
@@ -260,8 +270,10 @@ async function add(fs){
 // columns and rows for the chosen arrangement
 function grid(){const n=items.length,l=val('lay');if(l==='v')return[1,n];if(l==='h')return[n,1];const c=Math.ceil(Math.sqrt(n));return[c,Math.ceil(n/c)]}
 // where each picture goes: {w,h,at:[[x,y,w,h],…]} in millimetres
+// the chosen gap, but all gaps together never take more than about a third of the sheet
+function gapOf(){const[C,R]=grid(),p=val('pg')!=='l';return Math.min(+$('gap').value,C>1?(p?66:97)/(C-1):1e3,R>1?(p?97:66)/(R-1):1e3)}
 function layout(){
-  const pg=val('pg'),[C,R]=grid(),g=+$('gap').value,s=$('size').value/100,pics=items.map(i=>i.c),sum=a=>a.reduce((p,v)=>p+v,0);
+  const pg=val('pg'),[C,R]=grid(),g=gapOf(),s=$('size').value/100,pics=items.map(i=>i.c),sum=a=>a.reduce((p,v)=>p+v,0);
   if(pg!=='n'){
     const w=pg==='p'?210:297,h=pg==='p'?297:210,m=10,cw=(w-2*m-g*(C-1))/C,ch=(h-2*m-g*(R-1))/R;
     // each picture's size first; then rows and columns are packed so the gap is the real gap
@@ -275,14 +287,15 @@ function layout(){
   return{w,h:y-g,at};
 }
 // draws the sheet with at most max pixels; without paper it is never larger than the pictures themselves need
+async function jpg(){if(!/iP(hone|ad|od)|Android/.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)))try{return await blob(sheet(34.9e6),.95)}catch{}return blob(sheet(15.5e6),.95)}
 function sheet(max){
   const l=layout();let q=Math.min(Math.sqrt(max/(l.w*l.h)),8000/Math.max(l.w,l.h));if(val('pg')==='n')q=Math.min(q,Math.max(...l.at.map((r,i)=>W(items[i].c)/r[2])));
   const c=mk(l.w*q,l.h*q),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';
   l.at.forEach((r,i)=>x.drawImage(items[i].c,r[0]*q,r[1]*q,r[2]*q,r[3]*q));return c;
 }
 function draw(){
-  $('sizeV').textContent=$('size').value+'%';$('gapV').textContent=$('gap').value+' مم';$('sizes').hidden=val('pg')==='n';$('sizeBox').hidden=val('pg')==='n'||val('sz')==='c';
-  try{localStorage.setItem('damj',JSON.stringify({sz:val('sz'),lay:val('lay'),pg:val('pg'),size:$('size').value,gap:$('gap').value}))}catch{}
+  $('sizeV').textContent=$('size').value+'%';$('gapV').textContent=Math.round(gapOf())+' مم';$('sizes').hidden=val('pg')==='n';$('sizeBox').hidden=val('pg')==='n'||val('sz')==='c';
+  try{localStorage.setItem('damj',JSON.stringify({cr:val('cr'),sz:val('sz'),lay:val('lay'),pg:val('pg'),size:$('size').value,gap2:$('gap').value}))}catch{}
   const on=items.length>0;paper.hidden=!on;$('empty').hidden=on;$('pdf').disabled=$('jpg').disabled=!on||busy;if(!on)return;
   const c=sheet(8.7e6);paper.width=c.width;paper.height=c.height;paper.getContext('2d').drawImage(c,0,0);c.width=c.height=1;
 }
@@ -339,13 +352,13 @@ async function toPdf(){
   put('%PDF-1.4\n');obj('<</Type/Catalog/Pages 2 0 R>>');obj('<</Type/Pages/Kids[3 0 R]/Count 1>>');
   obj(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${n2(l.w)} ${n2(l.h)}]/Resources<</XObject<<${items.map((_,i)=>`/I${i} ${i+5} 0 R`).join('')}>>>>/Contents 4 0 R>>`);
   obj(`<</Length ${s.length}>>\nstream\n${s}\nendstream`);
-  for(const{c}of items){const j=await blob(c,.95);obj(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.size}>>\nstream\n`,j,'\nendstream')}
+  for(const{c}of items){const j=await blob(c,.97);obj(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.size}>>\nstream\n`,j,'\nendstream')}
   const x=n;put(`xref\n0 ${off.length+1}\n0000000000 65535 f \n${off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${off.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
   return new Blob(parts,{type:'application/pdf'});
 }
 async function save(kind){
   if(busy||!items.length)return;busy=true;draw();say('جارٍ تجهيز الملف…');
-  try{const data=kind==='pdf'?await toPdf():await blob(sheet(15.5e6),.95),d=new Date(),p=v=>String(v).padStart(2,'0'),filename=`damj-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${kind}`;
+  try{const data=kind==='pdf'?await toPdf():await jpg(),d=new Date(),p=v=>String(v).padStart(2,'0'),filename=`damj-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${kind}`;
     if(window.claude?.use){const dl=await window.claude.use('downloads');if(!dl){say('الحفظ غير متاح في هذا العرض. افتح الصفحة من حسابك في Claude.',1);return}await dl.save({filename,data})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
     say('الملف جاهز: '+filename);
@@ -354,6 +367,7 @@ async function save(kind){
 $('file').onchange=async e=>{const f=[...e.target.files];e.target.value='';await add(f)};
 $('cam').onchange=e=>{const f=e.target.files[0];e.target.value='';scan(f)};
 $('pdf').onclick=()=>save('pdf');$('jpg').onclick=()=>save('jpg');
+$('f-cr').addEventListener('change',async()=>{if(busy)return;busy=true;say('جارٍ التطبيق…');draw();try{for(const it of items)if(!it.q)await recut(it);say('')}catch{say('تعذّر التطبيق. جرّب مرة أخرى.',1)}busy=false;render()});
 let tick=0;for(const i of['f-lay','f-pg','sizes','size','gap'])$(i).addEventListener('input',()=>{cancelAnimationFrame(tick);tick=requestAnimationFrame(draw)});
 addEventListener('paste',e=>add([...e.clipboardData.files]));
 addEventListener('dragover',e=>{e.preventDefault();$('app').classList.add('over')});
